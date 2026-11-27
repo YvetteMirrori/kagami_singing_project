@@ -1,20 +1,33 @@
 # 日语小白唱见拯救计划
 
-面向日语初学者与唱见的歌词分析网页。从零实现，全部文件都在此目录内。原始参照文档保留，不使用旧网页或旧翻译代理。
+面向日语初学者与唱见的歌词分析网页：把日语歌词逐词拆开，罗马音、原词（带假名）、逐词译义和整句翻译上下对齐，还可以切换中文空耳，方便扒歌和理解歌词含义。
 
-## 启动
+**在线使用：<https://kagami.chatghx.com/>**（打开即用，无需注册，无需配置模型或 API Key）
 
-需要 Node.js 22 或更新版本，无第三方运行依赖，也无需 npm install。
+当前版本：1.5.0，变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-双击 **启动网页.cmd**，保持窗口开启，在浏览器访问 <http://127.0.0.1:8787>。
+## 网站怎么用
 
-也可以在此文件夹打开 PowerShell：
+1. **先检索曲库**：在「歌曲名称」输入歌名，按前缀匹配检索；也可以点「曲库」浏览全部已审核歌曲。点击即载入现成的翻译和分词，不调用模型、不产生费用。歌名请使用官方原名。
+2. **没收录就自己分析**：粘贴歌名和歌词（只有日语，或日语＋罗马音），点击「开始逐词分析」。网站统一使用 DeepSeek，费用参考：一首《ロストワンの号哭》约 0.03 元人民币。特殊演唱读音请同时粘贴参考罗马音。
+3. **检查后上传**：核对歌名、读音和翻译，点击「上传」，右侧出现 √ 表示申请已送达后台。
+4. **审核收录**：管理员在后台审核通过后，歌曲会出现在检索和曲库里，后来的人可以直接用。
+
+阅读区可切换词格 / 简洁视图、调字号、显示空耳，并导出 JSON、TXT 或打印 PDF。歌词草稿和结果保存在本机浏览器。
+
+## 本地运行
+
+需要 Node.js 22 或更新版本（使用内置 `node:sqlite`），无第三方运行依赖，也无需 npm install。
+
+Windows 下双击 **启动网页.cmd**，保持窗口开启，在浏览器访问 <http://127.0.0.1:8787>。
+
+也可以在此文件夹打开终端：
 
 ```powershell
 node --env-file-if-exists=.env server.mjs
 ```
 
-首次打开会展示本对话提供的全部 33 句示例，重复句单独保留。示例是预先整理的数据，不会调用外部模型。后续打开恢复本机浏览器的草稿与结果。
+首次打开会展示 33 句完整示例（《独りんぼエンヴィー》），重复句单独保留。示例是预先整理的数据，不会调用外部模型。不配置 `DATABASE_PATH` 时曲库使用内存数据库，重启即清空。
 
 ## 真实模型分析
 
@@ -24,8 +37,6 @@ node --env-file-if-exists=.env server.mjs
 - 歌词草稿与分析结果会自动恢复；API 地址、模型名称和密钥只由服务器环境读取，不会保存到浏览器或前端文件。
 - 要运行服务，复制 `.env.example` 为服务器私有环境文件，填写 `DEEPSEEK_API_KEY`，重新启动。`.env` 已加入忽略文件。不要把实际密钥写进项目或 Git。
 - 配置后，点击「开始逐词分析」。输入不会自动触发付费调用。模型结果有误时可导出 JSON 修订再导入。
-
-当前没有实际密钥，开发验证使用模拟上游验证完整请求流程；真实模型的读音、翻译准确率、访问权限和费用需在配置自己的服务后确认。
 
 ## 分析与对齐
 
@@ -41,6 +52,13 @@ node --env-file-if-exists=.env server.mjs
 - 40 句以内使用一次模型请求；更长的输入分批并发分析并按原顺序合并，流式更新生成状态。后端核验句子数、编号、原文和分词拼接；格式错误自动请求修复一次。该校验可发现遗漏或改写，无法证明语义或读音完全正确。
 - 失败或取消保留之前的完整结果，不以半份结果覆盖。
 - 可切换格子 / 简洁视图、调字号、专注阅读、复制四行文本、导入导出 JSON、导出 TXT、浏览器打印 PDF。全部重复句参与导出。
+
+## 曲库、上传与审核（1.3.0 起）
+
+- 访客上传的是已分析完成的结果，先进入待审核队列；审核通过后写入曲库，供检索和「曲库」弹窗浏览。
+- 检索与载入曲库直接读取数据库，不调用模型 API。重复提交相同数据会复用已有申请。
+- 后台地址为 `/admin/`，使用服务器环境变量 `ADMIN_PASSWORD` 登录（会话 Cookie 为 HttpOnly、SameSite=Strict，8 小时过期），可通过或驳回申请。
+- 数据保存在 SQLite（`DATABASE_PATH` 指定的文件）。`NODE_ENV=production` 时必须配置 `DATABASE_PATH`，否则拒绝启动。
 
 ## 中文空耳（1.1.0）
 
@@ -62,8 +80,9 @@ node --test
 ## 项目文件
 
 ```text
-public/index.html       页面结构
-public/styles.css       电脑、手机与打印样式
+public/index.html       页面结构与使用指南
+public/admin.html       审核后台页面（admin.css / admin.mjs）
+public/styles.css       电脑、手机与打印样式（patch.css 为补充样式）
 public/app.mjs          前端交互、存储、流式进度与导出
 public/lib.mjs          输入解析、JSON 结构、原文一致性校验
 public/sample.mjs       本对话完整 33 句示例
@@ -71,11 +90,16 @@ public/soramimi.mjs     浏览器内五十音空耳转换规则
 public/soramimi-data.mjs 从用户对照表生成的静态映射及源哈希
 五十音转空耳对照表.xlsx 空耳映射的唯一来源
 scripts/build-soramimi.py 更新对照表后重新生成静态映射
-prompts/system.txt      已落实本对话约定的模型 system prompt
-server.mjs              静态页面与模型接口，无第三方依赖
+prompts/compact.txt     当前使用的紧凑线格式 prompt
+prompts/system.txt      完整约定版模型 system prompt
+server.mjs              静态页面、模型接口、曲库与审核接口，无第三方依赖
+analysis-wire.mjs       紧凑线格式、重复句合并与分批规划
+database.mjs            SQLite 建表（曲库、上传申请）
 docs/需求约定.md        本项目长期保留的需求记录
 tests/analysis.test.mjs 输入、重复句、分词校验及模拟接口测试
 tests/soramimi.test.mjs 空耳转换、来源完整性与零模型请求测试
+tests/library-review.test.mjs 曲库检索、上传与审核流程测试
+tests/upload-encoding.test.mjs 上传数据分块 UTF-8 解码测试
 .work/                  开发验证记录与测试样例
 ```
 
@@ -87,8 +111,19 @@ node --test
 
 官方接口参考：<https://developers.openai.com/api/docs/guides/structured-outputs>。实现使用文档中的 Chat Completions `response_format.json_schema`，并额外提供兼容模式。
 
-## 后续多人使用
+## 部署说明
 
-当前为本机可运行版本，默认只监听 `127.0.0.1`，尚未发布公网。后端已实现输入上限（16,000 字符 / 200 句）、全局最多 2 个分析任务、每 IP 十分钟 20 次请求的基础限制。所有额度与计数为单进程内存，不作为公开服务的计费系统。
+线上站点 <https://kagami.chatghx.com/> 运行的就是本仓库代码：Node 服务只监听本机 `127.0.0.1:8787`，由反向隧道提供公网 HTTPS。自行部署时需要的环境变量：
 
-公开部署应由服务器环境变量统一配置模型；`HOST` 非本机地址时会忽略浏览器传来的模型凭证和服务地址。还需为公开服务接上 HTTPS、登录认证、用户配额、持久化限流及费用预算，反向代理需关闭 `/api/analyze` 的响应缓冲并允许较长响应时间。歌词涉及的版权与隐私规则应在公开运营前明确。
+| 变量 | 说明 |
+| --- | --- |
+| `DEEPSEEK_API_KEY` | DeepSeek 密钥，只由后端读取，网页不可见 |
+| `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 默认 `https://api.deepseek.com` / `deepseek-flash` |
+| `DATABASE_PATH` | 曲库 SQLite 文件路径，生产环境必填 |
+| `ADMIN_PASSWORD` | 审核后台密码，不配置则后台不可登录 |
+| `NODE_ENV` | 设为 `production` 时强制要求 `DATABASE_PATH` |
+| `HOST` / `PORT` | 监听地址与端口，默认 `127.0.0.1:8787` |
+
+后端内置输入上限（16,000 字符 / 200 句）、全局最多 2 个分析任务、每 IP 十分钟 20 次分析的基础限制，计数保存在单进程内存中。反向代理需关闭 `/api/analyze` 的响应缓冲并允许较长响应时间。
+
+歌词版权归原作者所有，曲库仅收录用于学习的分析结果。
